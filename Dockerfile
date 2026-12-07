@@ -1,15 +1,14 @@
-FROM golang:alpine3.19 as builder
-LABEL authors="jahir"
+FROM golang:1.23-alpine AS builder
 WORKDIR /app
+COPY go.mod go.sum ./
+RUN go mod download
 COPY . ./
-RUN go mod download && go build -o /droxy
+RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /droxy
 
 FROM alpine:3.19
-RUN apk update &&  \
-    apk --no-cache add ca-certificates
-
-WORKDIR /
+RUN apk --no-cache add ca-certificates
 COPY --from=builder /droxy /droxy
-EXPOSE 8000
-EXPOSE 8080
+ENV DROXY_DATA_DIR=/data DROXY_LISTEN=:8443
+VOLUME /data
+EXPOSE 8443
 ENTRYPOINT ["/droxy"]

@@ -2,7 +2,6 @@ package route
 
 import (
 	"droxy/config"
-	"droxy/core/_http/service"
 	"fmt"
 	"log"
 	"net/http"
@@ -14,39 +13,7 @@ import (
 
 	"github.com/docker/docker/api/types"
 	"github.com/labstack/echo/v4"
-	"github.com/labstack/echo/v4/middleware"
 )
-
-func Init(server *echo.Echo) {
-	server.Use(middleware.CORSWithConfig(middleware.CORSConfig{
-		AllowOrigins: []string{"*"}, // Restrict for production use
-	}))
-	server.GET("/health", func(ctx echo.Context) error {
-		return ctx.String(http.StatusOK, "I am alive.........")
-	})
-	server.POST("/container", func(ctx echo.Context) error {
-		cs := new(service.Container)
-		if err := ctx.Bind(cs); err != nil {
-			log.Println("Binding payload failed ", err)
-			return ctx.JSON(http.StatusBadRequest, err.Error())
-		}
-		if cs.Image == "" {
-			return ctx.JSON(http.StatusBadRequest, "Image name required!")
-		}
-		if cs.Name == "" {
-			return ctx.JSON(http.StatusBadRequest, "Container name required!")
-		}
-		if cs.Tag == "" {
-			cs.Tag = "latest"
-		}
-		go func() {
-			if err := cs.CreateContainer(cs.Name, cs.Image, cs.Tag); err != nil {
-				log.Println("[Error] create container failed: ", err)
-			}
-		}()
-		return ctx.JSON(http.StatusAccepted, config.Containers())
-	})
-}
 
 // containerTarget resolves the internal IP and port for a container.
 func containerTarget(c types.Container) (ip string, port uint16, ok bool) {

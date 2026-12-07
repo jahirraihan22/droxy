@@ -1,16 +1,22 @@
-version: '3.8'
-
 services:
-  app:
-    build:
-      context: .
-      dockerfile: Dockerfile
-    container_name: droxy
-    image: droxy-app:latest
+  droxy-agent:
+    build: .
+    container_name: droxy-agent
+    restart: unless-stopped
     ports:
-      - "8000:8000"
-      - "8080:8080"
-    network_mode: bridge
+      # Published ports bypass ufw/iptables rules, so bind to ONE interface here.
+      # Default: localhost only. Set DROXY_BIND to your VPN/private IP (e.g. 10.8.0.1).
+      - "${DROXY_BIND:-127.0.0.1}:8443:8443"
+    environment:
+      # Add the host/IP clients will use, so it is in the TLS certificate (first run only):
+      DROXY_TLS_SANS: ""
+      DROXY_ROTATE_TOKEN: "${DROXY_ROTATE_TOKEN:-}"   # set to true for ONE start to issue a new token
+      DROXY_ALLOW_EXEC: "${DROXY_ALLOW_EXEC:-}"       # true = allow interactive shells in containers
+      # DROXY_READ_ONLY: "true"      # refuse all mutating requests
+      # DROXY_ALLOW_BINDS: "true"    # allow host-path bind mounts on create
+      DROXY_BIND: 10.10.0.201
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
-    restart: unless-stopped
+      - droxy-data:/data
+volumes:
+  droxy-data:
