@@ -12,4 +12,4 @@ WORKDIR /
 COPY --from=builder /droxy /droxy
 EXPOSE 8000
 EXPOSE 8080
-ENTRYPOINT ["/droxy","top","b"]
+ENTRYPOINT ["/droxy"]

@@ -3,10 +3,11 @@ package service
 import (
 	"context"
 	"droxy/config"
-	"fmt"
+	"io"
 	"log"
 	"strings"
 
+	"github.com/docker/docker/api/types"
 	"github.com/docker/docker/api/types/container"
 	"github.com/docker/docker/api/types/image"
 )
@@ -18,27 +19,23 @@ type Container struct {
 }
 
 func (c Container) CreateContainer(name string, imageName string, tag string) error {
-	containerConfig := new(container.Config)
-	found := false
-	for _, img := range config.ImageCache {
-		if img == imageName+":"+tag {
-			found = true
-			containerConfig.Image = img
-			break
-		} else {
-			continue
-		}
-	}
+	ref := imageName + ":" + tag
+	containerConfig := &container.Config{Image: ref}
 
-	if !found {
-		containerConfig.Image = imageName + ":" + tag
+	if !config.HasImage(ref) {
 		log.Println("[Info] Image not found locally, pulling from hub...")
-		_, err := config.DockerClient().ImagePull(context.Background(), imageName+":"+tag, image.PullOptions{})
+		rc, err := config.DockerClient().ImagePull(context.Background(), ref, image.PullOptions{})
 		if err != nil {
 			log.Println("[Error] Container image pull failed ", err)
 			return err
 		}
-		// update cache image
+		// The pull only completes once the stream is fully consumed.
+		_, err = io.Copy(io.Discard, rc)
+		rc.Close()
+		if err != nil {
+			log.Println("[Error] Container image pull failed ", err)
+			return err
+		}
 		CacheImage()
 	}
 
@@ -48,7 +45,7 @@ func (c Container) CreateContainer(name string, imageName string, tag string) er
 		return err
 	}
 
-	fmt.Println("Container created successfully with ID:", resp.ID)
+	log.Println("Container created successfully with ID:", resp.ID)
 
 	if err = config.DockerClient().ContainerStart(context.Background(), resp.ID, container.StartOptions{}); err != nil {
 		log.Println("[Error] starting container", err)
@@ -65,37 +62,31 @@ func CacheContainer() {
 	containers, err := config.DockerClient().ContainerList(context.Background(), container.ListOptions{All: true})
 	if err != nil {
 		log.Println("[Error]: Something wrong with get Container info ", err)
+		return
 	}
 
-	log.Println("[Info] Caching containers")
+	cache := make(map[string]types.Container, len(containers))
 	for _, ctr := range containers {
-		config.ContainerCache[strings.Replace(ctr.Names[0], "/", "", 1)] = ctr
-		//	model.Container{
-		//	ID:     ctr.ID,
-		//	Image:  ctr.Image,
-		//	Name:   strings.Replace(ctr.Names[0], "/", "", 1),
-		//	IP:     ctr.NetworkSettings.Networks[ctr.HostConfig.NetworkMode].IPAddress,
-		//	Port:   ctr.Ports[0],
-		//	Status: ctr.Status,
-		//}
+		if len(ctr.Names) == 0 {
+			continue
+		}
+		cache[strings.TrimPrefix(ctr.Names[0], "/")] = ctr
 	}
+	config.SetContainers(cache)
 	log.Println("[Info] Caching containers completed")
 }
 
 func CacheImage() {
 	images, err := config.DockerClient().ImageList(context.Background(), image.ListOptions{All: true})
 	if err != nil {
-		log.Println("[Error]: Something wrong with get Container info ", err)
+		log.Println("[Error]: Something wrong with get Image info ", err)
+		return
 	}
-	log.Println("[Info] Caching images")
+	var tags []string
 	for _, img := range images {
-		if len(img.RepoTags) <= 0 {
-			continue
-		}
-		for _, tag := range img.RepoTags {
-			config.ImageCache = append(config.ImageCache, tag)
-		}
+		tags = append(tags, img.RepoTags...)
 	}
+	config.SetImages(tags)
 	log.Println("[Info] Caching images completed")
 }
 
