@@ -13,6 +13,7 @@ type Settings struct {
 	DataDir     string   // DROXY_DATA_DIR, holds TLS cert/key and token hash
 	ReadOnly    bool     // DROXY_READ_ONLY: refuse every mutating request
 	AllowBinds  bool     // DROXY_ALLOW_BINDS: allow host-path bind mounts on create
+	MTLS        bool     // DROXY_MTLS: require a client certificate issued by this agent
 	AllowExec   bool     // DROXY_ALLOW_EXEC: allow interactive shells inside containers (off by default)
 	ExtraSANs   []string // DROXY_TLS_SANS: extra DNS names / IPs for the certificate
 	ProxyAddr   string   // DROXY_PROXY_ADDR: optional subdomain reverse proxy, empty = off
@@ -39,6 +40,7 @@ func LoadSettings() Settings {
 		ReadOnly:    flag("DROXY_READ_ONLY"),
 		AllowBinds:  flag("DROXY_ALLOW_BINDS"),
 		AllowExec:   flag("DROXY_ALLOW_EXEC"),
+		MTLS:        flag("DROXY_MTLS"),
 		ProxyAddr:   os.Getenv("DROXY_PROXY_ADDR"),
 		RotateToken: flag("DROXY_ROTATE_TOKEN"),
 	}

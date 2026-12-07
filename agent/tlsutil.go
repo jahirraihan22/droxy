@@ -94,9 +94,22 @@ func generateCert(s Settings, certPath, keyPath string) error {
 	return nil
 }
 
-func tlsConfig(cert tls.Certificate) *tls.Config {
-	return &tls.Config{
-		Certificates: []tls.Certificate{cert},
-		MinVersion:   tls.VersionTLS13,
+func tlsConfig(cert tls.Certificate, s Settings) (*tls.Config, error) {
+	cfg := &tls.Config{Certificates: []tls.Certificate{cert}, MinVersion: tls.VersionTLS13}
+	if s.MTLS {
+		pool, err := clientCAPool(s.DataDir)
+		if err != nil {
+			return nil, err
+		}
+		cfg.ClientAuth = tls.RequireAndVerifyClientCert
+		cfg.ClientCAs = pool
+		// Runs after chain verification: reject unknown or revoked client certificates.
+		cfg.VerifyConnection = func(cs tls.ConnectionState) error {
+			if len(cs.PeerCertificates) == 0 || !clientAllowed(s.DataDir, cs.PeerCertificates[0].SerialNumber) {
+				return fmt.Errorf("client certificate revoked or unknown")
+			}
+			return nil
+		}
 	}
+	return cfg, nil
 }

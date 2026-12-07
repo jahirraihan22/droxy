@@ -5,7 +5,6 @@ import (
 	"droxy/config"
 	"droxy/core/_http/service"
 	route "droxy/routes"
-	"fmt"
 	"log"
 	"os"
 
@@ -13,16 +12,11 @@ import (
 )
 
 func main() {
-	// `droxy fingerprint` prints the agent's certificate fingerprint (run it over SSH
-	// and compare with what the desktop app shows when you add the agent).
-	if len(os.Args) > 1 && os.Args[1] == "fingerprint" {
-		_, fp, err := agent.LoadOrCreateCert(agent.LoadSettings())
-		if err != nil {
-			log.Fatal(err)
-		}
-		fmt.Println(fp)
+	// Management subcommands: fingerprint, issue-client, list-clients, revoke-client.
+	if agent.RunCLI(os.Args[1:]) {
 		return
 	}
+
 	if err := config.InitiateClientSet(); err != nil {
 		log.Fatal("Error initiating docker client: ", err)
 	}

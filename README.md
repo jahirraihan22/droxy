@@ -9,6 +9,8 @@ The companion desktop UI lives in `~/RND/droxy-desktop`.
 
 ## Run
 
+Configure with a `.env` file: `make env` copies `.env.example` (all options are documented there), then `make up`.
+
 ```bash
 docker compose up -d --build
 docker logs droxy-agent        # shows the access token (once) and cert fingerprint
@@ -28,6 +30,19 @@ or `go run .` (data in `~/.droxy`). On first start the agent prints:
 - No exec/shell endpoint. `DROXY_READ_ONLY=true` makes the agent view-only.
 - Expose it only on trusted networks / behind a VPN or firewall allow-list.
 
+## Mutual TLS (recommended for anything beyond localhost / a VPN)
+With `DROXY_MTLS=true` the agent runs its own CA and **rejects any client that has no
+certificate issued by you, before the token is even checked**; a leaked token alone is useless.
+```bash
+make up MTLS=true                       # (re)start with client certs required
+make issue-client NAME=laptop           # writes laptop.pem (cert + key) - shown once
+make list-clients
+make revoke-client NAME=laptop          # effective immediately, no restart
+```
+In the desktop app: Add agent -> *Client certificate bundle* -> choose `laptop.pem`.
+Keep `ca.key` (in the data dir) secret: whoever holds it can issue client certificates.
+The agent logs a warning if it listens on a non-loopback address without mutual TLS.
+
 ## API (`/api/v1`, `Authorization: Bearer <token>`)
 | | |
 |---|---|
@@ -41,5 +56,5 @@ or `go run .` (data in `~/.droxy`). On first start the agent prints:
 
 ## Env
 `DROXY_LISTEN` (:8443), `DROXY_DATA_DIR`, `DROXY_TLS_SANS`, `DROXY_READ_ONLY`,
-`DROXY_ALLOW_BINDS`, `DROXY_ROTATE_TOKEN`, `DROXY_PROXY_ADDR` (optional legacy
+`DROXY_ALLOW_BINDS`, `DROXY_ALLOW_EXEC`, `DROXY_MTLS`, `DROXY_ROTATE_TOKEN`, `DROXY_PROXY_ADDR` (optional legacy
 subdomain reverse proxy, off by default).

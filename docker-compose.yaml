@@ -8,13 +8,13 @@ services:
       # Default: localhost only. Set DROXY_BIND to your VPN/private IP (e.g. 10.8.0.1).
       - "${DROXY_BIND:-127.0.0.1}:8443:8443"
     environment:
-      # Add the host/IP clients will use, so it is in the TLS certificate (first run only):
-      DROXY_TLS_SANS: ""
-      DROXY_ROTATE_TOKEN: "${DROXY_ROTATE_TOKEN:-}"   # set to true for ONE start to issue a new token
-      DROXY_ALLOW_EXEC: "${DROXY_ALLOW_EXEC:-}"       # true = allow interactive shells in containers
-      # DROXY_READ_ONLY: "true"      # refuse all mutating requests
-      # DROXY_ALLOW_BINDS: "true"    # allow host-path bind mounts on create
-      DROXY_BIND: 10.10.0.201
+      # Values come from .env (see .env.example); defaults are the safest option.
+      DROXY_TLS_SANS: "${DROXY_TLS_SANS:-}"
+      DROXY_MTLS: "${DROXY_MTLS:-true}"
+      DROXY_ALLOW_EXEC: "${DROXY_ALLOW_EXEC:-false}"
+      DROXY_READ_ONLY: "${DROXY_READ_ONLY:-false}"
+      DROXY_ALLOW_BINDS: "${DROXY_ALLOW_BINDS:-false}"
+      DROXY_ROTATE_TOKEN: "${DROXY_ROTATE_TOKEN:-false}"
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
       - droxy-data:/data

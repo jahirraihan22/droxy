@@ -3,6 +3,7 @@ package agent
 import (
 	"context"
 	"log"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
@@ -23,6 +24,11 @@ func Run(s Settings) error {
 		return err
 	}
 
+	tcfg, err := tlsConfig(cert, s)
+	if err != nil {
+		return err
+	}
+
 	e := echo.New()
 	e.HideBanner, e.HidePort = true, true
 	e.Use(secureHeaders, Audit)
@@ -32,7 +38,7 @@ func Run(s Settings) error {
 	srv := &http.Server{
 		Addr:              s.Listen,
 		Handler:           e,
-		TLSConfig:         tlsConfig(cert),
+		TLSConfig:         tcfg,
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       30 * time.Second,
 		IdleTimeout:       2 * time.Minute,
@@ -43,6 +49,11 @@ func Run(s Settings) error {
 	log.Printf("[Agent] certificate SHA-256 fingerprint: %s", fp)
 	if token != "" {
 		log.Printf("[Agent] NEW ACCESS TOKEN (shown once, store it safely): %s", token)
+	}
+	if s.MTLS {
+		log.Printf("[Agent] mutual TLS is ON: clients need a certificate (issue with: droxy issue-client <name>)")
+	} else if h, _, err := net.SplitHostPort(s.Listen); err != nil || (h != "127.0.0.1" && h != "::1" && h != "localhost") {
+		log.Printf("[Security] WARNING: listening on a non-loopback address WITHOUT mutual TLS; set DROXY_MTLS=true if this is reachable from untrusted networks")
 	}
 	if s.ReadOnly {
 		log.Printf("[Agent] read-only mode is ON")
