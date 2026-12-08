@@ -92,6 +92,24 @@ The agent logs a warning if it listens on a non-loopback address without mutual 
 | `GET /networks`, `GET /volumes` | read-only listings |
 
 ## Env
-`DROXY_LISTEN` (:8443), `DROXY_DATA_DIR`, `DROXY_TLS_SANS`, `DROXY_READ_ONLY`,
-`DROXY_ALLOW_BINDS`, `DROXY_ALLOW_EXEC`, `DROXY_MTLS`, `DROXY_ROTATE_TOKEN`, `DROXY_PROXY_ADDR` (optional legacy
-subdomain reverse proxy, off by default).
+
+All environment variables (also documented in `.env.example`, `deploy/droxy.env.example`, and `droxy.env.example`):
+
+| Variable | Default | Optional | Description |
+|---|---:|:---:|---|
+| `DROXY_LISTEN` | `:8443` | no | HTTPS listen address for the agent API. |
+| `DROXY_DATA_DIR` | `~/.droxy` (local run); `/data` in Docker; `/var/lib/droxy` in systemd example | no | Data directory for token hash, TLS cert/key, and mTLS CA/registry. |
+| `DROXY_MTLS` | app default when unset: `false` (examples/installers set `true`) | yes | Require a client certificate issued by this agent (recommended). |
+| `DROXY_TLS_SANS` | empty | yes | Extra TLS certificate SANs (comma-separated DNS names/IPs). Applied when cert is generated. |
+| `DROXY_READ_ONLY` | `false` | yes | Refuse mutating API requests (view-only mode). |
+| `DROXY_ALLOW_EXEC` | `false` | yes | Enable interactive container exec WebSocket (`/containers/:id/exec`). |
+| `DROXY_ALLOW_BINDS` | `false` | yes | Allow host-path bind mounts on container create (docker socket mount always refused). |
+| `DROXY_ROTATE_TOKEN` | `false` | yes | Rotate access token once on next start (new token printed in logs), then set back to `false`. |
+| `DROXY_PROXY_ADDR` | empty (disabled) | yes | Optional legacy subdomain reverse-proxy listen address. |
+
+Docker Compose-only variables (from `.env` / `docker-compose.yaml`):
+
+| Variable | Default | Optional | Description |
+|---|---:|:---:|---|
+| `DROXY_BIND` | `127.0.0.1` | yes | Host interface to publish the agent port on. Use a trusted/private IP; avoid public exposure. |
+| `DROXY_PORT` | `8443` | yes | Host port published to container `8443`. |

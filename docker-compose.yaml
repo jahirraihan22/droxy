@@ -6,15 +6,18 @@ services:
     ports:
       # Published ports bypass ufw/iptables rules, so bind to ONE interface here.
       # Default: localhost only. Set DROXY_BIND to your VPN/private IP (e.g. 10.8.0.1).
-      - "${DROXY_BIND:-127.0.0.1}:8443:8443"
+      - "${DROXY_BIND:-127.0.0.1}:${DROXY_PORT:-8443}:8443"
     environment:
-      # Values come from .env (see .env.example); defaults are the safest option.
+      # Values come from .env (see .env.example). Defaults shown are safe/common.
+      DROXY_LISTEN: "${DROXY_LISTEN:-:8443}"
+      DROXY_DATA_DIR: "${DROXY_DATA_DIR:-/data}"
       DROXY_TLS_SANS: "${DROXY_TLS_SANS:-}"
       DROXY_MTLS: "${DROXY_MTLS:-true}"
       DROXY_ALLOW_EXEC: "${DROXY_ALLOW_EXEC:-false}"
       DROXY_READ_ONLY: "${DROXY_READ_ONLY:-false}"
       DROXY_ALLOW_BINDS: "${DROXY_ALLOW_BINDS:-false}"
       DROXY_ROTATE_TOKEN: "${DROXY_ROTATE_TOKEN:-false}"
+      DROXY_PROXY_ADDR: "${DROXY_PROXY_ADDR:-}"
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
       - droxy-data:/data

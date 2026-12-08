@@ -156,17 +156,24 @@ Config file: `.env` (see `.env.example`).
 
 ### Common environment variables
 
-| Variable | Default | Meaning |
-|---|---|---|
-| `DROXY_LISTEN` | `:8443` | Listen address |
-| `DROXY_DATA_DIR` | native: `/var/lib/droxy`, local: `~/.droxy` | Data dir (token/certs/CA) |
-| `DROXY_MTLS` | `true` (recommended) | Require client cert signed by agent CA |
-| `DROXY_TLS_SANS` | empty | Extra cert SANs (comma-separated IPs/hosts) |
-| `DROXY_READ_ONLY` | `false` | Block mutating API requests |
-| `DROXY_ALLOW_EXEC` | `false` | Allow interactive container exec shell |
-| `DROXY_ALLOW_BINDS` | `false` | Allow host path bind mounts on create |
-| `DROXY_ROTATE_TOKEN` | `false` | Rotate token on next start (set back to false) |
-| `DROXY_PROXY_ADDR` | empty | Optional legacy subdomain reverse proxy |
+| Variable | Default | Optional | Meaning |
+|---|---|:---:|---|
+| `DROXY_LISTEN` | `:8443` | no | HTTPS listen address for the agent API. |
+| `DROXY_DATA_DIR` | `~/.droxy` (local run), `/data` (Docker), `/var/lib/droxy` (systemd example) | no | Data dir for token hash, TLS cert/key, mTLS CA/registry. |
+| `DROXY_MTLS` | app default when unset: `false`; examples/installers set `true` | yes | Require client cert signed by agent CA (recommended). |
+| `DROXY_TLS_SANS` | empty | yes | Extra TLS SANs (comma-separated DNS names/IPs). Applied when cert is generated. |
+| `DROXY_READ_ONLY` | `false` | yes | Block mutating API requests (view-only mode). |
+| `DROXY_ALLOW_EXEC` | `false` | yes | Allow interactive container exec shell endpoint. |
+| `DROXY_ALLOW_BINDS` | `false` | yes | Allow host-path bind mounts on create (docker socket always refused). |
+| `DROXY_ROTATE_TOKEN` | `false` | yes | Rotate token once on next start, then set back to `false`. |
+| `DROXY_PROXY_ADDR` | empty (disabled) | yes | Optional legacy subdomain reverse proxy listen address. |
+
+Docker Compose-only:
+
+| Variable | Default | Optional | Meaning |
+|---|---|:---:|---|
+| `DROXY_BIND` | `127.0.0.1` | yes | Host interface to publish the agent port on. |
+| `DROXY_PORT` | `8443` | yes | Host port mapped to container `8443`. |
 
 ---
 
