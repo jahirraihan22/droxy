@@ -34,6 +34,9 @@ curl -fsSL https://raw.githubusercontent.com/jahirraihan22/droxy/agent/scripts/i
 ```
 Pin a version: `curl -fsSL .../scripts/install.sh | sudo DROXY_VERSION=v0.1.0 sh`
 
+> **Important (systemd + CLI):** the service reads `/etc/droxy/droxy.env`, but `droxy` CLI commands do not. When using the native service, run CLI commands with the same data dir:
+> `sudo DROXY_DATA_DIR=/var/lib/droxy /usr/local/bin/droxy fingerprint` (or create a `droxyctl` wrapper). See `INSTALL.md`.
+
 **Or from a local checkout:**
 ```bash
 make build

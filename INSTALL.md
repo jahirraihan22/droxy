@@ -214,6 +214,39 @@ sudo /usr/local/bin/droxy fingerprint
 sudo DROXY_DATA_DIR=/var/lib/droxy /usr/local/bin/droxy list-clients
 ```
 
+#### Use one data dir for systemd + CLI (important)
+The systemd service reads `/etc/droxy/droxy.env`, but the `droxy` CLI does **not** read that file automatically — it only reads environment variables. If you run `sudo droxy ...` without `DROXY_DATA_DIR`, it uses the default `~/.droxy` for the current user (with sudo that is usually `/root/.droxy`), which is a **different CA/cert/token store** than the service.
+
+Always point CLI commands to the same data dir as the service (example: `/var/lib/droxy`):
+
+```bash
+# correct (matches systemd service data dir)
+sudo DROXY_DATA_DIR=/var/lib/droxy /usr/local/bin/droxy fingerprint
+sudo DROXY_DATA_DIR=/var/lib/droxy /usr/local/bin/droxy issue-client laptop 365 > laptop.pem
+sudo DROXY_DATA_DIR=/var/lib/droxy /usr/local/bin/droxy list-clients
+```
+
+Optional convenience wrapper (so you don't repeat the env var):
+
+```bash
+sudo tee /usr/local/bin/droxyctl >/dev/null <<'SH'
+#!/usr/bin/env sh
+export DROXY_DATA_DIR="${DROXY_DATA_DIR:-/var/lib/droxy}"
+exec /usr/local/bin/droxy "$@"
+SH
+sudo chmod +x /usr/local/bin/droxyctl
+
+# then:
+sudo droxyctl fingerprint
+sudo droxyctl issue-client laptop 365 > laptop.pem
+```
+
+If you accidentally created `/root/.droxy`, remove it to avoid confusion:
+
+```bash
+sudo rm -rf /root/.droxy
+```
+
 ### Make targets (from repo)
 ```bash
 make help
@@ -242,6 +275,7 @@ Base: `https://<host>:8443/api/v1` with `Authorization: Bearer <token>` (and cli
 ## Troubleshooting
 
 - **`TLSV1_ALERT_UNKNOWN_CA` / alert 48**: agent requires mTLS but client cert is missing/wrong CA. Issue a cert from the same agent and select it in the desktop app.
+- **Fingerprint mismatch / “two fingerprints”**: you likely used different data dirs (e.g. `/root/.droxy` vs `/var/lib/droxy`). The systemd service uses `/var/lib/droxy` (from `/etc/droxy/droxy.env`), but the CLI does not read that file; run CLI with `sudo DROXY_DATA_DIR=/var/lib/droxy /usr/local/bin/droxy ...` (or use a `droxyctl` wrapper). Use the fingerprint and client cert from that same service data dir.
 - **Docker endpoints return 503**: Docker is not installed/running or socket is unavailable. Agent still runs; start Docker and retry.
 - **Token lost**: rotate it (`DROXY_ROTATE_TOKEN=true`, restart, then set back to `false`) and update the desktop connection.
 - **Remote access**: prefer VPN/private interface + mTLS. Do not expose publicly without strong controls.
