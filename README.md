@@ -7,17 +7,54 @@ The companion desktop UI lives in `~/RND/droxy-desktop`.
 > **Docker socket access is root-equivalent on the host.** The controls below
 > reduce the attack surface, but treat the access token like a root password.
 
+**Full install + manual:** see [`INSTALL.md`](./INSTALL.md).
+
+### Quick install (Linux + systemd)
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/jahirraihan22/droxy/agent/scripts/install.sh | sudo sh
+```
+
 ## Run
 
+### Option A: Docker Compose (recommended when using Docker)
 Configure with a `.env` file: `make env` copies `.env.example` (all options are documented there), then `make up`.
 
 ```bash
 docker compose up -d --build
 docker logs droxy-agent        # shows the access token (once) and cert fingerprint
 ```
-or `go run .` (data in `~/.droxy`). On first start the agent prints:
+
+### Option B: Native systemd service (no Docker required)
+This installs the agent as a host daemon (`systemd`) and manages Docker via the local Docker socket when Docker is installed.
+
+**One-line install (from GitHub release):**
+```bash
+curl -fsSL https://raw.githubusercontent.com/jahirraihan22/droxy/agent/scripts/install.sh | sudo sh
+```
+Pin a version: `curl -fsSL .../scripts/install.sh | sudo DROXY_VERSION=v0.1.0 sh`
+
+**Or from a local checkout:**
+```bash
+make build
+sudo ./deploy/install.sh
+```
+
+What it does (idempotent): installs binary to `/usr/local/bin/droxy`, creates config `/etc/droxy/droxy.env` (kept on re-run), stores data in `/var/lib/droxy` (token/certs/CA), installs and starts `droxy-agent.service`.
+
+Useful commands:
+```bash
+sudo systemctl status droxy-agent
+sudo journalctl -u droxy-agent -f
+sudoedit /etc/droxy/droxy.env && sudo systemctl restart droxy-agent
+sudo /usr/local/bin/droxy fingerprint
+sudo ./deploy/uninstall.sh           # keeps config+data
+# sudo ./deploy/uninstall.sh --purge # removes config+data
+```
+
+On first start the agent prints:
 - the **access token** (only its SHA-256 is stored; rotate with `DROXY_ROTATE_TOKEN=true`)
-- the **certificate fingerprint** – verify it in the desktop UI when adding the agent. Re-read it any time over SSH: `docker exec droxy-agent /droxy fingerprint` (or `./droxy fingerprint`).
+- the **certificate fingerprint** – verify it in the desktop UI when adding the agent. Re-read it any time over SSH: `sudo /usr/local/bin/droxy fingerprint` (native) or `docker exec droxy-agent /droxy fingerprint` (compose).
 
 ## Security model
 - TLS 1.3 only, auto-generated ECDSA cert; clients pin the certificate (no CA trust).

@@ -11,8 +11,13 @@ import (
 )
 
 func LookUpEvent() {
+	dc, err := config.EnsureDockerClient()
+	if err != nil {
+		log.Println("[Proxy] Docker unavailable, event watcher disabled:", err)
+		return
+	}
 	// Listen to Docker events
-	messages, errs := config.DockerClient().Events(context.Background(), types.EventsOptions{})
+	messages, errs := dc.Events(context.Background(), types.EventsOptions{})
 
 	fmt.Println("Listening for Docker events...")
 

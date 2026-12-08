@@ -13,7 +13,8 @@ COMPOSE_ENV = $(if $(EXEC),DROXY_ALLOW_EXEC=$(EXEC)) $(if $(MTLS),DROXY_MTLS=$(M
 
 .DEFAULT_GOAL := help
 .PHONY: help build run test vet fmt tidy clean fingerprint \
-        env up down restart logs token rebuild container-fp issue-client list-clients revoke-client
+        env up down restart logs token rebuild container-fp issue-client list-clients revoke-client \
+        install-daemon uninstall-daemon
 
 help: ## show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  \033[36m%-14s\033[0m %s\n",$$1,$$2}'
@@ -85,3 +86,9 @@ list-clients: ## list issued client certificates
 revoke-client: ## revoke a client cert immediately: make revoke-client NAME=laptop
 	@test -n "$(NAME)" || (echo "usage: make revoke-client NAME=laptop"; exit 1)
 	docker exec $(CONTAINER) /droxy revoke-client $(NAME)
+
+install-daemon: build ## install native systemd daemon (requires sudo)
+	sudo ./deploy/install.sh --bin $(BIN)
+
+uninstall-daemon: ## uninstall native systemd daemon (keeps config+data)
+	sudo ./deploy/uninstall.sh

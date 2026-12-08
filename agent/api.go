@@ -3,6 +3,7 @@ package agent
 import (
 	"context"
 	"encoding/json"
+	"github.com/docker/docker/client"
 	"io"
 	"net/http"
 	"regexp"
@@ -35,6 +36,19 @@ type API struct {
 }
 
 func NewAPI(s Settings) *API { return &API{s: s} }
+
+func docker(c echo.Context) (*client.Client, error) {
+	_ = c
+	dc, err := config.EnsureDockerClient()
+	if err != nil {
+		return nil, err
+	}
+	return dc, nil
+}
+
+func dockerErr(c echo.Context, err error) error {
+	return c.JSON(http.StatusServiceUnavailable, map[string]string{"error": "docker unavailable: " + err.Error()})
+}
 
 // Register mounts all agent routes under /api/v1 on the given group.
 func (a *API) Register(g *echo.Group) {
@@ -88,7 +102,11 @@ func validID(c echo.Context) (string, bool) {
 // ---------- info ----------
 
 func (a *API) info(c echo.Context) error {
-	info, err := config.DockerClient().Info(c.Request().Context())
+	dc, derr := docker(c)
+	if derr != nil {
+		return dockerErr(c, derr)
+	}
+	info, err := dc.Info(c.Request().Context())
 	if err != nil {
 		return fail(c, err)
 	}
@@ -104,7 +122,11 @@ func (a *API) info(c echo.Context) error {
 // ---------- containers ----------
 
 func (a *API) listContainers(c echo.Context) error {
-	list, err := config.DockerClient().ContainerList(c.Request().Context(), container.ListOptions{All: c.QueryParam("all") != "false"})
+	dc, derr := docker(c)
+	if derr != nil {
+		return dockerErr(c, derr)
+	}
+	list, err := dc.ContainerList(c.Request().Context(), container.ListOptions{All: c.QueryParam("all") != "false"})
 	if err != nil {
 		return fail(c, err)
 	}
@@ -116,7 +138,11 @@ func (a *API) inspectContainer(c echo.Context) error {
 	if !ok {
 		return nil
 	}
-	res, err := config.DockerClient().ContainerInspect(c.Request().Context(), id)
+	dc, derr := docker(c)
+	if derr != nil {
+		return dockerErr(c, derr)
+	}
+	res, err := dc.ContainerInspect(c.Request().Context(), id)
 	if err != nil {
 		return fail(c, err)
 	}
@@ -225,7 +251,10 @@ func (a *API) createContainer(c echo.Context) error {
 
 	ctx, cancel := context.WithTimeout(c.Request().Context(), 10*time.Minute)
 	defer cancel()
-	dc := config.DockerClient()
+	dc, derr := docker(c)
+	if derr != nil {
+		return dockerErr(c, derr)
+	}
 
 	if _, _, err := dc.ImageInspectWithRaw(ctx, ref); err != nil {
 		rc, perr := dc.ImagePull(ctx, ref, image.PullOptions{})
@@ -253,7 +282,10 @@ func (a *API) containerAction(c echo.Context) error {
 		return nil
 	}
 	ctx := c.Request().Context()
-	dc := config.DockerClient()
+	dc, derr := docker(c)
+	if derr != nil {
+		return dockerErr(c, derr)
+	}
 	var err error
 	switch c.Param("action") {
 	case "start":
@@ -312,7 +344,11 @@ func (a *API) updateContainer(c echo.Context) error {
 	if body.CPUs != nil {
 		up.NanoCPUs = int64(*body.CPUs * 1e9)
 	}
-	if _, err := config.DockerClient().ContainerUpdate(c.Request().Context(), id, up); err != nil {
+	dc, derr := docker(c)
+	if derr != nil {
+		return dockerErr(c, derr)
+	}
+	if _, err := dc.ContainerUpdate(c.Request().Context(), id, up); err != nil {
 		return fail(c, err)
 	}
 	return c.NoContent(http.StatusNoContent)
@@ -323,7 +359,11 @@ func (a *API) removeContainer(c echo.Context) error {
 	if !ok {
 		return nil
 	}
-	err := config.DockerClient().ContainerRemove(c.Request().Context(), id, container.RemoveOptions{
+	dc, derr := docker(c)
+	if derr != nil {
+		return dockerErr(c, derr)
+	}
+	err := dc.ContainerRemove(c.Request().Context(), id, container.RemoveOptions{
 		Force: c.QueryParam("force") == "true", RemoveVolumes: c.QueryParam("volumes") == "true",
 	})
 	if err != nil {
@@ -352,7 +392,10 @@ func (a *API) logs(c echo.Context) error {
 	if n, err := strconv.Atoi(tail); err != nil || n < 1 || n > 10000 {
 		tail = "200"
 	}
-	dc := config.DockerClient()
+	dc, derr := docker(c)
+	if derr != nil {
+		return dockerErr(c, derr)
+	}
 	ctx := c.Request().Context()
 	info, err := dc.ContainerInspect(ctx, id)
 	if err != nil {
@@ -385,7 +428,11 @@ func (a *API) stats(c echo.Context) error {
 	if !ok {
 		return nil
 	}
-	res, err := config.DockerClient().ContainerStatsOneShot(c.Request().Context(), id)
+	dc, derr := docker(c)
+	if derr != nil {
+		return dockerErr(c, derr)
+	}
+	res, err := dc.ContainerStatsOneShot(c.Request().Context(), id)
 	if err != nil {
 		return fail(c, err)
 	}
@@ -396,7 +443,11 @@ func (a *API) stats(c echo.Context) error {
 // ---------- images / networks / volumes ----------
 
 func (a *API) listImages(c echo.Context) error {
-	list, err := config.DockerClient().ImageList(c.Request().Context(), image.ListOptions{})
+	dc, derr := docker(c)
+	if derr != nil {
+		return dockerErr(c, derr)
+	}
+	list, err := dc.ImageList(c.Request().Context(), image.ListOptions{})
 	if err != nil {
 		return fail(c, err)
 	}
@@ -417,7 +468,11 @@ func (a *API) pullImage(c echo.Context) error {
 	}
 	ctx, cancel := context.WithTimeout(c.Request().Context(), 10*time.Minute)
 	defer cancel()
-	rc, err := config.DockerClient().ImagePull(ctx, ref, image.PullOptions{})
+	dc, derr := docker(c)
+	if derr != nil {
+		return dockerErr(c, derr)
+	}
+	rc, err := dc.ImagePull(ctx, ref, image.PullOptions{})
 	if err != nil {
 		return fail(c, err)
 	}
@@ -431,7 +486,11 @@ func (a *API) removeImage(c echo.Context) error {
 	if !ok {
 		return nil
 	}
-	_, err := config.DockerClient().ImageRemove(c.Request().Context(), id, image.RemoveOptions{Force: c.QueryParam("force") == "true", PruneChildren: true})
+	dc, derr := docker(c)
+	if derr != nil {
+		return dockerErr(c, derr)
+	}
+	_, err := dc.ImageRemove(c.Request().Context(), id, image.RemoveOptions{Force: c.QueryParam("force") == "true", PruneChildren: true})
 	if err != nil {
 		return fail(c, err)
 	}
@@ -439,7 +498,11 @@ func (a *API) removeImage(c echo.Context) error {
 }
 
 func (a *API) listNetworks(c echo.Context) error {
-	list, err := config.DockerClient().NetworkList(c.Request().Context(), network.ListOptions{})
+	dc, derr := docker(c)
+	if derr != nil {
+		return dockerErr(c, derr)
+	}
+	list, err := dc.NetworkList(c.Request().Context(), network.ListOptions{})
 	if err != nil {
 		return fail(c, err)
 	}
@@ -447,7 +510,11 @@ func (a *API) listNetworks(c echo.Context) error {
 }
 
 func (a *API) listVolumes(c echo.Context) error {
-	res, err := config.DockerClient().VolumeList(c.Request().Context(), volume.ListOptions{Filters: filters.NewArgs()})
+	dc, derr := docker(c)
+	if derr != nil {
+		return dockerErr(c, derr)
+	}
+	res, err := dc.VolumeList(c.Request().Context(), volume.ListOptions{Filters: filters.NewArgs()})
 	if err != nil {
 		return fail(c, err)
 	}

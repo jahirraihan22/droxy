@@ -19,12 +19,16 @@ type Container struct {
 }
 
 func (c Container) CreateContainer(name string, imageName string, tag string) error {
+	dc, err := config.EnsureDockerClient()
+	if err != nil {
+		return err
+	}
 	ref := imageName + ":" + tag
 	containerConfig := &container.Config{Image: ref}
 
 	if !config.HasImage(ref) {
 		log.Println("[Info] Image not found locally, pulling from hub...")
-		rc, err := config.DockerClient().ImagePull(context.Background(), ref, image.PullOptions{})
+		rc, err := dc.ImagePull(context.Background(), ref, image.PullOptions{})
 		if err != nil {
 			log.Println("[Error] Container image pull failed ", err)
 			return err
@@ -39,7 +43,7 @@ func (c Container) CreateContainer(name string, imageName string, tag string) er
 		CacheImage()
 	}
 
-	resp, err := config.DockerClient().ContainerCreate(context.Background(), containerConfig, nil, nil, nil, name)
+	resp, err := dc.ContainerCreate(context.Background(), containerConfig, nil, nil, nil, name)
 	if err != nil {
 		log.Println("[Error] creating container ", err)
 		return err
@@ -47,7 +51,7 @@ func (c Container) CreateContainer(name string, imageName string, tag string) er
 
 	log.Println("Container created successfully with ID:", resp.ID)
 
-	if err = config.DockerClient().ContainerStart(context.Background(), resp.ID, container.StartOptions{}); err != nil {
+	if err = dc.ContainerStart(context.Background(), resp.ID, container.StartOptions{}); err != nil {
 		log.Println("[Error] starting container", err)
 		return err
 	}
@@ -59,7 +63,12 @@ func (c Container) CreateContainer(name string, imageName string, tag string) er
 }
 
 func CacheContainer() {
-	containers, err := config.DockerClient().ContainerList(context.Background(), container.ListOptions{All: true})
+	dc, err := config.EnsureDockerClient()
+	if err != nil {
+		log.Println("[Error]: docker unavailable:", err)
+		return
+	}
+	containers, err := dc.ContainerList(context.Background(), container.ListOptions{All: true})
 	if err != nil {
 		log.Println("[Error]: Something wrong with get Container info ", err)
 		return
@@ -77,7 +86,12 @@ func CacheContainer() {
 }
 
 func CacheImage() {
-	images, err := config.DockerClient().ImageList(context.Background(), image.ListOptions{All: true})
+	dc, err := config.EnsureDockerClient()
+	if err != nil {
+		log.Println("[Error]: docker unavailable:", err)
+		return
+	}
+	images, err := dc.ImageList(context.Background(), image.ListOptions{All: true})
 	if err != nil {
 		log.Println("[Error]: Something wrong with get Image info ", err)
 		return

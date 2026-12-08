@@ -8,8 +8,6 @@ import (
 	"sync"
 	"time"
 
-	"droxy/config"
-
 	"github.com/docker/docker/api/types/container"
 	"github.com/gorilla/websocket"
 	"github.com/labstack/echo/v4"
@@ -56,7 +54,10 @@ func (a *API) exec(c echo.Context) error {
 	cols, rows := dim(c, "cols", 80), dim(c, "rows", 24)
 
 	ctx := c.Request().Context()
-	dc := config.DockerClient()
+	dc, derr := docker(c)
+	if derr != nil {
+		return dockerErr(c, derr)
+	}
 	info, err := dc.ContainerInspect(ctx, id)
 	if err != nil {
 		return fail(c, err)

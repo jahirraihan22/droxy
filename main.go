@@ -17,10 +17,10 @@ func main() {
 		return
 	}
 
-	if err := config.InitiateClientSet(); err != nil {
-		log.Fatal("Error initiating docker client: ", err)
-	}
 	s := agent.LoadSettings()
+	if err := config.InitiateClientSet(); err != nil {
+		log.Printf("[Warn] Docker client unavailable at startup: %v (agent will start; Docker endpoints return 503 until Docker is accessible)", err)
+	}
 
 	// Optional subdomain reverse proxy (disabled unless DROXY_PROXY_ADDR is set).
 	if s.ProxyAddr != "" {
