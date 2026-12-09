@@ -14,6 +14,7 @@ VERSION="${DROXY_VERSION:-latest}"
 LISTEN="${DROXY_LISTEN:-:8443}"
 MTLS="${DROXY_MTLS:-true}"
 INSTALL_BIN="/usr/local/bin/droxy"
+CTL_BIN="/usr/local/bin/droxyctl"
 DATA_DIR="/var/lib/droxy"
 CONFIG_DIR="/etc/droxy"
 ENV_FILE="$CONFIG_DIR/droxy.env"
@@ -77,6 +78,18 @@ done
 
 echo "[droxy] installing binary -> $INSTALL_BIN"
 install -o root -g root -m 0755 "$BIN_SRC" "$INSTALL_BIN"
+
+echo "[droxy] installing CLI wrapper -> $CTL_BIN"
+cat > "$CTL_BIN" <<WRAP
+#!/usr/bin/env sh
+set -eu
+# Convenience wrapper: uses the systemd service data dir by default so CLI
+# commands (fingerprint/issue-client/list-clients/revoke-client) operate on the
+# same cert/CA/token store as droxy-agent.service.
+export DROXY_DATA_DIR="\${DROXY_DATA_DIR:-$DATA_DIR}"
+exec /usr/local/bin/droxy "\$@"
+WRAP
+chmod 0755 "$CTL_BIN"
 
 echo "[droxy] creating directories"
 install -d -o root -g root -m 0755 "$CONFIG_DIR"
@@ -154,12 +167,14 @@ echo
 echo "[droxy] installed and started."
 systemctl --no-pager --full status "$SERVICE_NAME" 2>/dev/null | sed -n '1,10p' || true
 echo
-echo "[droxy] certificate fingerprint:"
-"$INSTALL_BIN" fingerprint || true
+echo "[droxy] certificate fingerprint (service data dir: $DATA_DIR):"
+DROXY_DATA_DIR="$DATA_DIR" "$INSTALL_BIN" fingerprint || true
 echo
 echo "Next steps:"
 echo "  - Token (shown once on first start): sudo journalctl -u ${SERVICE_NAME} -n 200 --no-pager | grep 'ACCESS TOKEN'"
 echo "  - Edit config: sudoedit ${ENV_FILE} && sudo systemctl restart ${SERVICE_NAME}"
-echo "  - Issue client cert (if mTLS enabled): sudo ${INSTALL_BIN} issue-client <name> 365 > <name>.pem"
+echo "  - CLI wrapper (uses service data dir by default): sudo droxyctl fingerprint"
+echo "  - Issue client cert (if mTLS enabled): sudo droxyctl issue-client <name> 365 > <name>.pem"
+echo "  - List/revoke client certs: sudo droxyctl list-clients | sudo droxyctl revoke-client <name>"
 echo "  - Logs: sudo journalctl -u ${SERVICE_NAME} -f"
-echo "  - Uninstall: sudo systemctl disable --now ${SERVICE_NAME} && sudo rm -f ${INSTALL_BIN} ${SERVICE_FILE}"
+echo "  - Uninstall: sudo systemctl disable --now ${SERVICE_NAME} && sudo rm -f ${INSTALL_BIN} ${CTL_BIN} ${SERVICE_FILE}"

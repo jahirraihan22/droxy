@@ -35,7 +35,8 @@ curl -fsSL https://raw.githubusercontent.com/jahirraihan22/droxy/agent/scripts/i
 Pin a version: `curl -fsSL .../scripts/install.sh | sudo DROXY_VERSION=v0.1.0 sh`
 
 > **Important (systemd + CLI):** the service reads `/etc/droxy/droxy.env`, but `droxy` CLI commands do not. When using the native service, run CLI commands with the same data dir:
-> `sudo DROXY_DATA_DIR=/var/lib/droxy /usr/local/bin/droxy fingerprint` (or create a `droxyctl` wrapper). See `INSTALL.md`.
+> Use `sudo droxyctl fingerprint` / `sudo droxyctl issue-client laptop 365 > laptop.pem` (wrapper uses service data dir).
+> Manual equivalent: `sudo DROXY_DATA_DIR=/var/lib/droxy /usr/local/bin/droxy ...`. See `INSTALL.md`.
 
 **Or from a local checkout:**
 ```bash
@@ -43,21 +44,22 @@ make build
 sudo ./deploy/install.sh
 ```
 
-What it does (idempotent): installs binary to `/usr/local/bin/droxy`, creates config `/etc/droxy/droxy.env` (kept on re-run), stores data in `/var/lib/droxy` (token/certs/CA), installs and starts `droxy-agent.service`.
+What it does (idempotent): installs binary to `/usr/local/bin/droxy`, installs `droxyctl` wrapper (uses service data dir), creates config `/etc/droxy/droxy.env` (kept on re-run), stores data in `/var/lib/droxy` (token/certs/CA), installs and starts `droxy-agent.service`.
 
 Useful commands:
 ```bash
 sudo systemctl status droxy-agent
 sudo journalctl -u droxy-agent -f
 sudoedit /etc/droxy/droxy.env && sudo systemctl restart droxy-agent
-sudo /usr/local/bin/droxy fingerprint
+sudo droxyctl fingerprint
+sudo droxyctl issue-client laptop 365 > laptop.pem
 sudo ./deploy/uninstall.sh           # keeps config+data
 # sudo ./deploy/uninstall.sh --purge # removes config+data
 ```
 
 On first start the agent prints:
 - the **access token** (only its SHA-256 is stored; rotate with `DROXY_ROTATE_TOKEN=true`)
-- the **certificate fingerprint** – verify it in the desktop UI when adding the agent. Re-read it any time over SSH: `sudo /usr/local/bin/droxy fingerprint` (native) or `docker exec droxy-agent /droxy fingerprint` (compose).
+- the **certificate fingerprint** – verify it in the desktop UI when adding the agent. Re-read it any time over SSH: `sudo droxyctl fingerprint` (native) or `docker exec droxy-agent /droxy fingerprint` (compose).
 
 ## Security model
 - TLS 1.3 only, auto-generated ECDSA cert; clients pin the certificate (no CA trust).

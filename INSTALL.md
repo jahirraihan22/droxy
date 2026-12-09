@@ -113,7 +113,7 @@ The token is shown only once; only its SHA-256 hash is stored.
 ### 2. Get the certificate fingerprint
 Native:
 ```bash
-sudo /usr/local/bin/droxy fingerprint
+sudo droxyctl fingerprint
 ```
 Docker:
 ```bash
@@ -125,10 +125,12 @@ In Droxy Desktop, add the agent (host + port + token), then **Fetch fingerprint*
 ### 3. (Recommended) Issue a client certificate when mTLS is enabled
 mTLS is enabled by default (`DROXY_MTLS=true`). A client cert is required.
 
-Native (use the same data dir as the service):
+Native (installer provides `droxyctl`, which uses the service data dir):
 ```bash
-sudo DROXY_DATA_DIR=/var/lib/droxy /usr/local/bin/droxy issue-client laptop 365 > laptop.pem
+sudo droxyctl issue-client laptop 365 > laptop.pem
 chmod 600 laptop.pem
+# manual equivalent:
+# sudo DROXY_DATA_DIR=/var/lib/droxy /usr/local/bin/droxy issue-client laptop 365 > laptop.pem
 ```
 
 Docker:
@@ -151,7 +153,7 @@ sudoedit /etc/droxy/droxy.env
 sudo systemctl restart droxy-agent
 ```
 
-### Docker Compose
+### Docker
 Config file: `.env` (see `.env.example`).
 
 ### Common environment variables
@@ -167,11 +169,6 @@ Config file: `.env` (see `.env.example`).
 | `DROXY_ALLOW_BINDS` | `false` | yes | Allow host-path bind mounts on create (docker socket always refused). |
 | `DROXY_ROTATE_TOKEN` | `false` | yes | Rotate token once on next start, then set back to `false`. |
 | `DROXY_PROXY_ADDR` | empty (disabled) | yes | Optional legacy subdomain reverse proxy listen address. |
-
-Docker Compose-only:
-
-| Variable | Default | Optional | Meaning |
-|---|---|:---:|---|
 | `DROXY_BIND` | `127.0.0.1` | yes | Host interface to publish the agent port on. |
 | `DROXY_PORT` | `8443` | yes | Host port mapped to container `8443`. |
 
@@ -208,25 +205,32 @@ droxy list-clients
 droxy revoke-client <name>
 ```
 
-Native service uses the same binary:
+Native service uses the same binary (prefer `droxyctl`, which targets the service data dir):
 ```bash
-sudo /usr/local/bin/droxy fingerprint
-sudo DROXY_DATA_DIR=/var/lib/droxy /usr/local/bin/droxy list-clients
+sudo droxyctl fingerprint
+sudo droxyctl list-clients
 ```
 
 #### Use one data dir for systemd + CLI (important)
 The systemd service reads `/etc/droxy/droxy.env`, but the `droxy` CLI does **not** read that file automatically — it only reads environment variables. If you run `sudo droxy ...` without `DROXY_DATA_DIR`, it uses the default `~/.droxy` for the current user (with sudo that is usually `/root/.droxy`), which is a **different CA/cert/token store** than the service.
 
-Always point CLI commands to the same data dir as the service (example: `/var/lib/droxy`):
+The native installers (`deploy/install.sh` and `scripts/install.sh`) install `droxyctl` for this. Use it for service CLI operations:
 
 ```bash
-# correct (matches systemd service data dir)
-sudo DROXY_DATA_DIR=/var/lib/droxy /usr/local/bin/droxy fingerprint
-sudo DROXY_DATA_DIR=/var/lib/droxy /usr/local/bin/droxy issue-client laptop 365 > laptop.pem
-sudo DROXY_DATA_DIR=/var/lib/droxy /usr/local/bin/droxy list-clients
+sudo droxyctl fingerprint
+sudo droxyctl issue-client laptop 365 > laptop.pem
+sudo droxyctl list-clients
+sudo droxyctl revoke-client laptop
 ```
 
-Optional convenience wrapper (so you don't repeat the env var):
+Manual equivalent (if you don't have the wrapper):
+
+```bash
+sudo DROXY_DATA_DIR=/var/lib/droxy /usr/local/bin/droxy fingerprint
+sudo DROXY_DATA_DIR=/var/lib/droxy /usr/local/bin/droxy issue-client laptop 365 > laptop.pem
+```
+
+Wrapper form (installed automatically by the installer):
 
 ```bash
 sudo tee /usr/local/bin/droxyctl >/dev/null <<'SH'
@@ -235,10 +239,6 @@ export DROXY_DATA_DIR="${DROXY_DATA_DIR:-/var/lib/droxy}"
 exec /usr/local/bin/droxy "$@"
 SH
 sudo chmod +x /usr/local/bin/droxyctl
-
-# then:
-sudo droxyctl fingerprint
-sudo droxyctl issue-client laptop 365 > laptop.pem
 ```
 
 If you accidentally created `/root/.droxy`, remove it to avoid confusion:
