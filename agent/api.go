@@ -67,10 +67,13 @@ func (a *API) Register(g *echo.Group) {
 
 	g.GET("/images", a.listImages)
 	g.POST("/images/pull", a.pullImage)
+	g.GET("/images/:id", a.inspectImage)
 	g.DELETE("/images/:id", a.removeImage)
 
 	g.GET("/networks", a.listNetworks)
+	g.GET("/networks/:id", a.inspectNetwork)
 	g.GET("/volumes", a.listVolumes)
+	g.GET("/volumes/:id", a.inspectVolume)
 }
 
 func fail(c echo.Context, err error) error {
@@ -454,6 +457,21 @@ func (a *API) listImages(c echo.Context) error {
 	return c.JSON(200, list)
 }
 
+func (a *API) inspectImage(c echo.Context) error {
+	id, ok := validID(c)
+	if !ok {
+		return nil
+	}
+	dc, derr := docker(c)
+	if derr != nil {
+		return dockerErr(c, derr)
+	}
+	res, _, err := dc.ImageInspectWithRaw(c.Request().Context(), id)
+	if err != nil {
+		return fail(c, err)
+	}
+	return c.JSON(200, res)
+}
 func (a *API) pullImage(c echo.Context) error {
 	var body struct {
 		Image string `json:"image"`
@@ -509,6 +527,21 @@ func (a *API) listNetworks(c echo.Context) error {
 	return c.JSON(200, list)
 }
 
+func (a *API) inspectNetwork(c echo.Context) error {
+	id, ok := validID(c)
+	if !ok {
+		return nil
+	}
+	dc, derr := docker(c)
+	if derr != nil {
+		return dockerErr(c, derr)
+	}
+	res, err := dc.NetworkInspect(c.Request().Context(), id, network.InspectOptions{})
+	if err != nil {
+		return fail(c, err)
+	}
+	return c.JSON(200, res)
+}
 func (a *API) listVolumes(c echo.Context) error {
 	dc, derr := docker(c)
 	if derr != nil {
@@ -519,4 +552,20 @@ func (a *API) listVolumes(c echo.Context) error {
 		return fail(c, err)
 	}
 	return c.JSON(200, res.Volumes)
+}
+
+func (a *API) inspectVolume(c echo.Context) error {
+	id, ok := validID(c)
+	if !ok {
+		return nil
+	}
+	dc, derr := docker(c)
+	if derr != nil {
+		return dockerErr(c, derr)
+	}
+	res, err := dc.VolumeInspect(c.Request().Context(), id)
+	if err != nil {
+		return fail(c, err)
+	}
+	return c.JSON(200, res)
 }
