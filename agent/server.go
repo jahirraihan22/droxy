@@ -32,8 +32,7 @@ func Run(s Settings) error {
 	e := echo.New()
 	e.HideBanner, e.HidePort = true, true
 	e.Use(secureHeaders, Audit)
-	g := e.Group("/api/v1", auth.Middleware, ReadOnly(s.ReadOnly))
-	NewAPI(s).Register(g)
+	NewAPI(s).Register(e, auth.Middleware, ReadOnly(s.ReadOnly))
 
 	srv := &http.Server{
 		Addr:              s.Listen,

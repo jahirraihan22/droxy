@@ -50,9 +50,14 @@ func dockerErr(c echo.Context, err error) error {
 	return c.JSON(http.StatusServiceUnavailable, map[string]string{"error": "docker unavailable: " + err.Error()})
 }
 
-// Register mounts all agent routes under /api/v1 on the given group.
-func (a *API) Register(g *echo.Group) {
-	g.GET("/health", func(c echo.Context) error { return c.JSON(200, map[string]any{"ok": true, "readOnly": a.s.ReadOnly}) })
+// Register mounts all agent routes under /api/v1. Health is public (used for
+// liveness checks); all other endpoints require auth + read-only enforcement.
+func (a *API) Register(e *echo.Echo, authMW echo.MiddlewareFunc, roMW echo.MiddlewareFunc) {
+	e.GET("/api/v1/health", func(c echo.Context) error {
+		return c.JSON(200, map[string]any{"ok": true, "readOnly": a.s.ReadOnly, "mtls": a.s.MTLS})
+	})
+
+	g := e.Group("/api/v1", authMW, roMW)
 	g.GET("/info", a.info)
 
 	g.GET("/containers", a.listContainers)
@@ -67,8 +72,8 @@ func (a *API) Register(g *echo.Group) {
 
 	g.GET("/images", a.listImages)
 	g.POST("/images/pull", a.pullImage)
-	g.GET("/images/:id", a.inspectImage)
-	g.DELETE("/images/:id", a.removeImage)
+	g.GET("/images/*", a.inspectImage)
+	g.DELETE("/images/*", a.removeImage)
 
 	g.GET("/networks", a.listNetworks)
 	g.GET("/networks/:id", a.inspectNetwork)
@@ -95,6 +100,10 @@ func bad(c echo.Context, msg string) error {
 
 func validID(c echo.Context) (string, bool) {
 	id := c.Param("id")
+	if id == "" {
+		id = c.Param("*")
+	}
+	id = strings.TrimPrefix(id, "/")
 	if !idRe.MatchString(id) {
 		_ = bad(c, "invalid id")
 		return "", false
