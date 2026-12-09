@@ -3,13 +3,15 @@ package agent
 import (
 	"context"
 	"encoding/json"
-	"github.com/docker/docker/client"
 	"io"
 	"net/http"
+	"net/url"
 	"regexp"
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/docker/docker/client"
 
 	"droxy/config"
 
@@ -26,9 +28,10 @@ import (
 )
 
 var (
-	idRe    = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9_.:/@-]{0,255}$`)
+	// Docker IDs/refs may include sha256: prefixes, registries, slashes, @digests.
+	idRe    = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9_.:/@+=-]{0,512}$`)
 	nameRe  = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,127}$`)
-	imageRe = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9_.:/@-]{0,255}$`)
+	imageRe = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9_.:/@+=-]{0,512}$`)
 )
 
 type API struct {
@@ -104,6 +107,10 @@ func validID(c echo.Context) (string, bool) {
 		id = c.Param("*")
 	}
 	id = strings.TrimPrefix(id, "/")
+	if v, err := url.PathUnescape(id); err == nil {
+		id = v
+	}
+	id = strings.TrimSpace(id)
 	if !idRe.MatchString(id) {
 		_ = bad(c, "invalid id")
 		return "", false
