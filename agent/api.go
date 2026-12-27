@@ -62,6 +62,7 @@ func (a *API) Register(e *echo.Echo, authMW echo.MiddlewareFunc, roMW echo.Middl
 
 	g := e.Group("/api/v1", authMW, roMW)
 	g.GET("/info", a.info)
+	g.GET("/stats", a.allStats) // docker-stats-style table + host totals
 
 	g.GET("/containers", a.listContainers)
 	g.POST("/containers", a.createContainer)

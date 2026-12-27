@@ -89,6 +89,7 @@ The agent logs a warning if it listens on a non-loopback address without mutual 
 | | |
 |---|---|
 | `GET /health`, `GET /info` | status, host summary |
+| `GET /stats` | like `docker stats --no-stream` (per-container CPU %, memory usage / limit / %) plus host memory, CPU, load and container totals; takes ~1-2s because it samples twice |
 | `GET/POST /containers` | list (`?all=false`), create (pulls image if missing) |
 | `GET/PATCH/DELETE /containers/:id` | inspect, update restart/memory/cpus, remove (`?force=&volumes=`) |
 | `POST /containers/:id/{start,stop,restart,pause,unpause,kill,rename}` | lifecycle |
